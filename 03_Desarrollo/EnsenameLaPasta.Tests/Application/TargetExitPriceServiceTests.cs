@@ -31,7 +31,7 @@ public sealed class TargetExitPriceServiceTests : IDisposable
         => new(ctx, fx ?? new StubFxRateProvider(), Options.Create(new BrokerOptions { CommissionPerOrder = sellCommission }), Options.Create(new FxOptions { BaseCurrency = "EUR" }));
 
     [Fact]
-    public async Task CalculateAsync_ConGanancia_DespejaPrecioAplicandoImpuesto()
+    public async Task CalculateAsync_DespejaPrecioParaElBeneficioNetoPedido()
     {
         Guid tradeId;
         await using (var ctx = NewContext())
@@ -43,42 +43,40 @@ public sealed class TargetExitPriceServiceTests : IDisposable
         }
 
         await using var ctx2 = NewContext();
-        // Sin TrackedSymbol -> divisa nativa = base (EUR), fx=1: mismo resultado que trabajar directo en EUR.
-        var result = await NewService(ctx2).CalculateAsync(tradeId, targetNetBase: 2000m, taxRatePct: 20m);
+        // CosteBase=1000, comisión venta=1. Beneficio neto pedido 2000 al 20% -> ganancia bruta 2500
+        // (2000/0.8), impuesto 500, proceeds=3501, exit=350.1.
+        var result = await NewService(ctx2).CalculateAsync(tradeId, targetNetProfitBase: 2000m, taxRatePct: 20m);
 
-        // CosteBase=1000, comisión venta=1 → con ganancia: proceeds=2251, exit=225.1, tax=250, net=2000.
-        Assert.Equal(225.1m, result.RequiredExitPrice);
-        Assert.Equal(1250m, result.EstimatedGainBase);
-        Assert.Equal(250m, result.EstimatedTaxBase);
-        Assert.Equal(2000m, result.EstimatedNetBase);
-        Assert.Equal("EUR", result.Currency);
-        Assert.Equal(1m, result.FxRate);
+        Assert.Equal(350.1m, result.RequiredExitPrice);
+        Assert.Equal(2500m, result.EstimatedGainBase);
+        Assert.Equal(500m, result.EstimatedTaxBase);
+        Assert.Equal(2000m, result.EstimatedNetProfitBase);
     }
 
     [Fact]
-    public async Task CalculateAsync_NetoPorDebajoDelCoste_NoAplicaImpuesto()
+    public async Task CalculateAsync_BeneficioNetoPequenoSigueImplicandoVenderPorEncimaDelCoste()
     {
+        // Reproduce el caso reportado: pedir un beneficio pequeño frente al valor de la posición no
+        // debe dar nunca un precio por debajo de la entrada (eso era el bug con "neto = efectivo total").
         Guid tradeId;
         await using (var ctx = NewContext())
         {
-            var trade = Trade.Open("AAA", 100m, 10m, BaseTime);
+            var trade = Trade.Open("NVDA", 157.24m, 41.5455m, BaseTime);
             ctx.Trades.Add(trade);
             await ctx.SaveChangesAsync();
             tradeId = trade.Id;
         }
 
         await using var ctx2 = NewContext();
-        // Neto objetivo (500) muy por debajo del coste (1000): implica pérdida, sin impuesto.
-        var result = await NewService(ctx2).CalculateAsync(tradeId, targetNetBase: 500m, taxRatePct: 20m);
+        var result = await NewService(ctx2, sellCommission: 0m).CalculateAsync(tradeId, targetNetProfitBase: 150m, taxRatePct: 19m);
 
-        Assert.Equal(0m, result.EstimatedTaxBase);
-        Assert.True(result.EstimatedGainBase < 0);
-        Assert.Equal(500m, result.EstimatedNetBase);
-        Assert.Equal(50.1m, result.RequiredExitPrice);
+        Assert.True(result.RequiredExitPrice > result.EntryPrice);
+        Assert.True(result.EstimatedGainBase > 0);
+        Assert.Equal(150m, result.EstimatedNetProfitBase);
     }
 
     [Fact]
-    public async Task CalculateAsync_InstrumentoEnDivisaExtranjera_ConvierteElNetoYElPrecio()
+    public async Task CalculateAsync_InstrumentoEnDivisaExtranjera_ConvierteElBeneficioYElPrecio()
     {
         Guid tradeId;
         await using (var ctx = NewContext())
@@ -93,17 +91,19 @@ public sealed class TargetExitPriceServiceTests : IDisposable
             await ctx.SaveChangesAsync();
         }
 
-        // 1 USD = 0.9 EUR. Coste base = 100*10*0.9 = 900 EUR. Neto objetivo 500 EUR (< coste): sin impuesto.
-        var fx = new StubFxRateProvider(new Dictionary<(string, string), decimal> { [("USD", "EUR")] = 0.9m });
+        // 1 USD = 0.5 EUR. Coste base = 100*10*0.5 = 500 EUR. Beneficio neto pedido 81 al 19% ->
+        // ganancia bruta 100 (81/0.81), impuesto 19, proceeds=600 EUR -> 1200 USD -> precio 120.
+        var fx = new StubFxRateProvider(new Dictionary<(string, string), decimal> { [("USD", "EUR")] = 0.5m });
         await using var ctx2 = NewContext();
-        var result = await NewService(ctx2, sellCommission: 0m, fx: fx).CalculateAsync(tradeId, targetNetBase: 500m, taxRatePct: 19m);
+        var result = await NewService(ctx2, sellCommission: 0m, fx: fx).CalculateAsync(tradeId, targetNetProfitBase: 81m, taxRatePct: 19m);
 
         Assert.Equal("USD", result.Currency);
-        Assert.Equal(0.9m, result.FxRate);
-        Assert.Equal(900m, result.CostBasisBase);
-        Assert.Equal(0m, result.EstimatedTaxBase);
-        // Proceeds en EUR = 500 (sin comisión); en USD = 500/0.9 = 555.5556; precio = /10 = 55.5556.
-        Assert.Equal(55.5556m, result.RequiredExitPrice);
+        Assert.Equal(0.5m, result.FxRate);
+        Assert.Equal(500m, result.CostBasisBase);
+        Assert.Equal(100m, result.EstimatedGainBase);
+        Assert.Equal(19m, result.EstimatedTaxBase);
+        Assert.Equal(81m, result.EstimatedNetProfitBase);
+        Assert.Equal(120m, result.RequiredExitPrice);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class TargetExitPriceServiceTests : IDisposable
     [Theory]
     [InlineData(0)]
     [InlineData(-10)]
-    public async Task CalculateAsync_NetoObjetivoNoPositivo_Lanza(decimal targetNetBase)
+    public async Task CalculateAsync_BeneficioObjetivoNoPositivo_Lanza(decimal targetNetProfitBase)
     {
         Guid tradeId;
         await using (var ctx = NewContext())
@@ -145,7 +145,7 @@ public sealed class TargetExitPriceServiceTests : IDisposable
         }
 
         await using var ctx2 = NewContext();
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => NewService(ctx2).CalculateAsync(tradeId, targetNetBase, 19m));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => NewService(ctx2).CalculateAsync(tradeId, targetNetProfitBase, 19m));
     }
 
     [Theory]
@@ -180,7 +180,7 @@ public sealed class TargetExitPriceServiceTests : IDisposable
         }
 
         await using var ctx2 = NewContext();
-        var result = await NewService(ctx2).CalculateAsync(tradeId, targetNetBase: 500m, taxRatePct: 19m);
+        var result = await NewService(ctx2).CalculateAsync(tradeId, targetNetProfitBase: 500m, taxRatePct: 19m);
 
         Assert.Equal(1001m, result.CostBasisBase); // 100*10 + 1 de comisión de compra
     }

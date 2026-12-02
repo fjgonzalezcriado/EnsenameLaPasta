@@ -401,7 +401,7 @@
     <div class="modal-dialog modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="targetPriceModalLabel">🎯 Precio de venta para un neto objetivo</h5>
+                <h5 class="modal-title" id="targetPriceModalLabel">🎯 Precio de venta para un beneficio objetivo</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
@@ -409,7 +409,7 @@
                 <form id="targetPriceForm" class="row g-2 align-items-end mb-2" autocomplete="off">
                     <input type="hidden" id="targetPriceTradeId" />
                     <div class="col-6">
-                        <label for="targetPriceNet" class="form-label">Neto que quiero obtener (€)</label>
+                        <label for="targetPriceNet" class="form-label">Beneficio neto que quiero ganar (€)</label>
                         <div class="input-group">
                             <input type="number" id="targetPriceNet" class="form-control" min="0.01" step="any" required />
                             <span class="input-group-text">€</span>
@@ -424,12 +424,13 @@
                     </div>
                 </form>
                 <p class="small text-muted mb-2">
-                    El neto, la comisión, la ganancia y el impuesto se calculan siempre en <strong>€</strong>, aunque el
-                    instrumento cotice en otra divisa — solo el precio de venta resultante se da en la divisa del
-                    instrumento, que es la que hay que indicar al cerrar la posición. Las ganancias patrimoniales no
-                    llevan retención a la venta; esto estima el IRPF que pagarás al declarar, con el tipo que indiques
-                    (19 % el tramo más bajo del ahorro; sube por tramos si tienes más rentas del ahorro ese año).
-                    Informativo, no asesoramiento fiscal.
+                    Es el <strong>beneficio</strong> que quieres ganar con la venta (ya descontado el IRPF estimado), no
+                    el efectivo total que recibirías — por eso siempre implica vender por encima de tu precio de
+                    entrada. Se calcula siempre en <strong>€</strong> aunque el instrumento cotice en otra divisa; solo
+                    el precio de venta resultante se da en la divisa del instrumento, que es la que hay que indicar al
+                    cerrar la posición. Las ganancias patrimoniales no llevan retención a la venta; esto estima el IRPF
+                    que pagarás al declarar, con el tipo que indiques (19 % el tramo más bajo del ahorro; sube por
+                    tramos si tienes más rentas del ahorro ese año). Informativo, no asesoramiento fiscal.
                 </p>
                 <div id="targetPriceError" class="text-danger small mb-2" style="display:none;"></div>
                 <div id="targetPriceResult" style="display:none;">
@@ -440,11 +441,11 @@
                     <div class="row g-2 small mb-2">
                         <div class="col-6 col-md-3"><span class="text-muted">Coste base:</span> <strong id="targetPriceCostBasis">—</strong></div>
                         <div class="col-6 col-md-3"><span class="text-muted">Comisión venta:</span> <strong id="targetPriceCommission">—</strong></div>
-                        <div class="col-6 col-md-3"><span class="text-muted">Ganancia:</span> <strong id="targetPriceGain">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">Ganancia bruta:</span> <strong id="targetPriceGain">—</strong></div>
                         <div class="col-6 col-md-3"><span class="text-muted">IRPF estimado:</span> <strong id="targetPriceTax">—</strong></div>
                     </div>
                     <div class="d-flex justify-content-between align-items-center bg-body-secondary rounded p-2 mb-2">
-                        <span>Neto resultante:</span>
+                        <span>Beneficio neto resultante:</span>
                         <strong id="targetPriceNetResult">—</strong>
                     </div>
                     <div id="targetPriceMessage" class="small text-warning mb-2" style="display:none;"></div>

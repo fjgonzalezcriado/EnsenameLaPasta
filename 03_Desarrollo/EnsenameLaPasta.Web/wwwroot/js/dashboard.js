@@ -1775,13 +1775,13 @@
             e.preventDefault();
             clearErr();
             const tradeId = document.getElementById('targetPriceTradeId').value;
-            const targetNet = parseFloat(String(document.getElementById('targetPriceNet').value).replace(',', '.'));
+            const targetNetProfit = parseFloat(String(document.getElementById('targetPriceNet').value).replace(',', '.'));
             const taxRatePct = parseFloat(String(document.getElementById('targetPriceTaxRate').value).replace(',', '.'));
-            if (!(targetNet > 0)) { showErr('Indica el neto que quieres obtener (> 0).'); return; }
+            if (!(targetNetProfit > 0)) { showErr('Indica el beneficio que quieres ganar (> 0).'); return; }
             if (!(taxRatePct >= 0 && taxRatePct < 100)) { showErr('El tipo de IRPF debe estar entre 0 y 100 (sin incluir 100).'); return; }
 
             try {
-                const qs = new URLSearchParams({ tradeId: tradeId, targetNet: String(targetNet), taxRatePct: String(taxRatePct) });
+                const qs = new URLSearchParams({ tradeId: tradeId, targetNetProfit: String(targetNetProfit), taxRatePct: String(taxRatePct) });
                 const resp = await fetch('/api/tax/target-exit-price?' + qs.toString());
                 if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
                 const data = await resp.json();
@@ -1796,7 +1796,7 @@
                 gainEl.textContent = money(data.estimatedGainBase, baseCcy);
                 gainEl.className = signClass(data.estimatedGainBase);
                 document.getElementById('targetPriceTax').textContent = money(data.estimatedTaxBase, baseCcy);
-                document.getElementById('targetPriceNetResult').textContent = money(data.estimatedNetBase, baseCcy);
+                document.getElementById('targetPriceNetResult').textContent = money(data.estimatedNetProfitBase, baseCcy);
 
                 if (data.message) { messageEl.textContent = '⚠ ' + data.message; messageEl.style.display = ''; }
                 else { messageEl.style.display = 'none'; }

@@ -2,112 +2,6 @@
     "version":  "1.0.0",
     "sesiones":  [
                      {
-                         "archivosModificados":  2,
-                         "agentsDisponibles":  0,
-                         "modoProyecto":  "desarrollo",
-                         "commitsHoy":  0,
-                         "skillsTocados":  [
-
-                                           ],
-                         "archivos":  [
-                                          "_duran/ESTADO_PROYECTO.json",
-                                          "_duran/METRICAS.json"
-                                      ],
-                         "versionProyecto":  "1.45.0-noticias-por-simbolo",
-                         "fecha":  "2026-09-29 11:24:07"
-                     },
-                     {
-                         "archivosModificados":  2,
-                         "agentsDisponibles":  0,
-                         "modoProyecto":  "desarrollo",
-                         "commitsHoy":  0,
-                         "skillsTocados":  [
-
-                                           ],
-                         "archivos":  [
-                                          "_duran/ESTADO_PROYECTO.json",
-                                          "_duran/METRICAS.json"
-                                      ],
-                         "versionProyecto":  "1.45.0-noticias-por-simbolo",
-                         "fecha":  "2026-09-29 11:25:57"
-                     },
-                     {
-                         "archivosModificados":  23,
-                         "agentsDisponibles":  0,
-                         "modoProyecto":  "desarrollo",
-                         "commitsHoy":  0,
-                         "skillsTocados":  [
-
-                                           ],
-                         "archivos":  [
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Interfaces/ITradingDbContext.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Infrastructure/DependencyInjection.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Infrastructure/Persistence/Migrations/TradingDbContextModelSnapshot.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Infrastructure/Persistence/TradingDbContext.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Web/Controllers/NewsController.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Web/appsettings.json",
-                                          "_duran/ESTADO_PROYECTO.json",
-                                          "_duran/FUNCIONALIDADES.md",
-                                          "_duran/LECCIONES.md",
-                                          "_duran/METRICAS.json",
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Dtos/NewsSentimentSnapshot.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Interfaces/INewsSentimentService.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Interfaces/ISentimentScorer.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Options/NewsSentimentOptions.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Services/KeywordSentimentScorer.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Application/Services/NewsSentimentService.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Domain/Entities/NewsSentiment.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Infrastructure/MarketData/NewsSentimentCaptureService.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Infrastructure/Persistence/Configurations/NewsSentimentConfiguration.cs",
-                                          "03_Desarrollo/EnsenameLaPasta.Infrastructure/Persistence/Migrations/20260929100333_AddNewsSentiment.Designer.cs"
-                                      ],
-                         "versionProyecto":  "1.46.0-cimientos-sentimiento-noticias",
-                         "fecha":  "2026-09-29 12:10:18"
-                     },
-                     {
-                         "archivosModificados":  0,
-                         "agentsDisponibles":  0,
-                         "modoProyecto":  "desarrollo",
-                         "commitsHoy":  0,
-                         "skillsTocados":  [
-
-                                           ],
-                         "archivos":  {
-
-                                      },
-                         "versionProyecto":  "1.46.0-cimientos-sentimiento-noticias",
-                         "fecha":  "2026-09-29 12:12:53"
-                     },
-                     {
-                         "archivosModificados":  1,
-                         "agentsDisponibles":  0,
-                         "modoProyecto":  "desarrollo",
-                         "commitsHoy":  0,
-                         "skillsTocados":  [
-
-                                           ],
-                         "archivos":  "_duran/METRICAS.json",
-                         "versionProyecto":  "1.46.0-cimientos-sentimiento-noticias",
-                         "fecha":  "2026-09-29 12:15:19"
-                     },
-                     {
-                         "archivosModificados":  4,
-                         "agentsDisponibles":  0,
-                         "modoProyecto":  "desarrollo",
-                         "commitsHoy":  0,
-                         "skillsTocados":  [
-
-                                           ],
-                         "archivos":  [
-                                          "_duran/ESTADO_PROYECTO.json",
-                                          "_duran/METRICAS.json",
-                                          "03_Desarrollo/EnsenameLaPasta.Web/app.err.log",
-                                          "03_Desarrollo/EnsenameLaPasta.Web/app.out.log"
-                                      ],
-                         "versionProyecto":  "1.46.0-cimientos-sentimiento-noticias",
-                         "fecha":  "2026-09-29 12:18:55"
-                     },
-                     {
                          "archivosModificados":  4,
                          "agentsDisponibles":  0,
                          "modoProyecto":  "desarrollo",
@@ -1147,6 +1041,114 @@
                                       ],
                          "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
                          "fecha":  "2026-12-02 12:05:23"
+                     },
+                     {
+                         "archivosModificados":  2,
+                         "agentsDisponibles":  0,
+                         "modoProyecto":  "desarrollo",
+                         "commitsHoy":  0,
+                         "skillsTocados":  [
+
+                                           ],
+                         "archivos":  [
+                                          "03_Desarrollo/EnsenameLaPasta.Web/app.err.log",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/app.out.log"
+                                      ],
+                         "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
+                         "fecha":  "2026-12-02 12:13:37"
+                     },
+                     {
+                         "archivosModificados":  4,
+                         "agentsDisponibles":  0,
+                         "modoProyecto":  "desarrollo",
+                         "commitsHoy":  0,
+                         "skillsTocados":  [
+
+                                           ],
+                         "archivos":  [
+                                          "_duran/ESTADO_PROYECTO.json",
+                                          "_duran/METRICAS.json",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/app.err.log",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/app.out.log"
+                                      ],
+                         "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
+                         "fecha":  "2026-12-02 12:39:55"
+                     },
+                     {
+                         "archivosModificados":  4,
+                         "agentsDisponibles":  0,
+                         "modoProyecto":  "desarrollo",
+                         "commitsHoy":  0,
+                         "skillsTocados":  [
+
+                                           ],
+                         "archivos":  [
+                                          "_duran/ESTADO_PROYECTO.json",
+                                          "_duran/METRICAS.json",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/app.err.log",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/app.out.log"
+                                      ],
+                         "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
+                         "fecha":  "2026-12-02 12:50:30"
+                     },
+                     {
+                         "archivosModificados":  2,
+                         "agentsDisponibles":  0,
+                         "modoProyecto":  "desarrollo",
+                         "commitsHoy":  0,
+                         "skillsTocados":  [
+
+                                           ],
+                         "archivos":  [
+                                          "_duran/ESTADO_PROYECTO.json",
+                                          "_duran/METRICAS.json"
+                                      ],
+                         "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
+                         "fecha":  "2026-12-02 12:51:03"
+                     },
+                     {
+                         "archivosModificados":  9,
+                         "agentsDisponibles":  0,
+                         "modoProyecto":  "desarrollo",
+                         "commitsHoy":  0,
+                         "skillsTocados":  [
+
+                                           ],
+                         "archivos":  [
+                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Dtos/TargetExitPriceDto.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Interfaces/ITargetExitPriceService.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Application/Services/TargetExitPriceService.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Tests/Application/TargetExitPriceServiceTests.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/Controllers/TaxController.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/Views/Dashboard/Index.cshtml",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/wwwroot/js/dashboard.js",
+                                          "_duran/ESTADO_PROYECTO.json",
+                                          "_duran/METRICAS.json"
+                                      ],
+                         "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
+                         "fecha":  "2026-12-02 12:58:31"
+                     },
+                     {
+                         "archivosModificados":  9,
+                         "agentsDisponibles":  0,
+                         "modoProyecto":  "desarrollo",
+                         "commitsHoy":  0,
+                         "skillsTocados":  [
+
+                                           ],
+                         "archivos":  [
+                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Dtos/TargetExitPriceDto.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Application/Common/Interfaces/ITargetExitPriceService.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Application/Services/TargetExitPriceService.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Tests/Application/TargetExitPriceServiceTests.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/Controllers/TaxController.cs",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/Views/Dashboard/Index.cshtml",
+                                          "03_Desarrollo/EnsenameLaPasta.Web/wwwroot/js/dashboard.js",
+                                          "_duran/ESTADO_PROYECTO.json",
+                                          "_duran/METRICAS.json"
+                                      ],
+                         "versionProyecto":  "1.48.0-calculadora-precio-objetivo",
+                         "fecha":  "2026-12-02 13:01:29"
                      }
                  ]
 }

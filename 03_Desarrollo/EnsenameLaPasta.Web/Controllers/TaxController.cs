@@ -43,23 +43,24 @@ public sealed class TaxController(IFifoEstimateService fifo, IWithholdingTaxServ
     }
 
     /// <summary>
-    /// Precio de venta necesario para obtener <paramref name="targetNet"/> neto (siempre en la
-    /// divisa base de la app, p.ej. EUR, con independencia de en qué divisa cotice el instrumento)
-    /// al cerrar la posición <paramref name="tradeId"/> (HV-061), descontando comisión de venta e
-    /// IRPF estimado (<paramref name="taxRatePct"/>, por defecto 19) sobre la ganancia patrimonial.
+    /// Precio de venta necesario para obtener un BENEFICIO NETO de <paramref name="targetNetProfit"/>
+    /// (ganancia tras IRPF, no el efectivo total de la venta; siempre en la divisa base de la app,
+    /// p.ej. EUR, con independencia de en qué divisa cotice el instrumento) al cerrar la posición
+    /// <paramref name="tradeId"/> (HV-061), descontando comisión de venta e IRPF estimado
+    /// (<paramref name="taxRatePct"/>, por defecto 19) sobre la ganancia patrimonial.
     /// </summary>
     [HttpGet("/api/tax/target-exit-price")]
     public async Task<IActionResult> TargetExitPrice(
-        Guid tradeId, decimal targetNet, decimal taxRatePct = 19m, CancellationToken cancellationToken = default)
+        Guid tradeId, decimal targetNetProfit, decimal taxRatePct = 19m, CancellationToken cancellationToken = default)
     {
-        if (targetNet <= 0)
-            return BadRequest("'targetNet' debe ser > 0.");
+        if (targetNetProfit <= 0)
+            return BadRequest("'targetNetProfit' debe ser > 0.");
         if (taxRatePct < 0 || taxRatePct >= 100)
             return BadRequest("'taxRatePct' debe estar entre 0 y 100 (sin incluir 100).");
 
         try
         {
-            var result = await _targetExitPrice.CalculateAsync(tradeId, targetNet, taxRatePct, cancellationToken);
+            var result = await _targetExitPrice.CalculateAsync(tradeId, targetNetProfit, taxRatePct, cancellationToken);
             return Json(result);
         }
         catch (ArgumentException ex)

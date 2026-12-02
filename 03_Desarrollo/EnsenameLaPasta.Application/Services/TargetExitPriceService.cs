@@ -8,11 +8,18 @@ using Microsoft.Extensions.Options;
 namespace EnsenameLaPasta.Application.Services;
 
 /// <summary>
-/// Resuelve, para una posición abierta, el precio de venta necesario para obtener un neto objetivo
-/// (HV-061), despejando la comisión de venta y el IRPF estimado sobre la ganancia. El neto, la
-/// comisión, la ganancia y el impuesto se piden y calculan siempre en divisa base (p.ej. EUR) —
-/// independientemente de en qué divisa cotice el instrumento — y solo el precio de venta resultante
-/// se devuelve en la divisa nativa, que es la que hay que indicar al cerrar la posición.
+/// Resuelve, para una posición abierta, el precio de venta necesario para obtener un BENEFICIO
+/// neto objetivo (HV-061), es decir, la ganancia patrimonial ya descontado el IRPF estimado (la
+/// comisión de venta se descuenta aparte, como coste de la operación, no del beneficio gravable).
+/// No es el efectivo total de la venta (eso incluiría la devolución del capital invertido): pedir
+/// un beneficio neto de 150 € siempre implica vender POR ENCIMA del coste de adquisición, nunca con
+/// pérdida — si se pidiera el efectivo total en su lugar, un objetivo pequeño frente al valor de la
+/// posición daría un precio de venta absurdamente bajo (y hasta con pérdida) solo para "cuadrar" el
+/// total, que es precisamente la confusión que esto evita.
+/// El beneficio neto, la comisión, la ganancia y el impuesto se piden y calculan siempre en divisa
+/// base (p.ej. EUR) — independientemente de en qué divisa cotice el instrumento — y solo el precio
+/// de venta resultante se devuelve en la divisa nativa, que es la que hay que indicar al cerrar la
+/// posición.
 /// </summary>
 public sealed class TargetExitPriceService(ITradingDbContext db, IFxRateProvider fx, IOptions<BrokerOptions> broker, IOptions<FxOptions> fxOptions) : ITargetExitPriceService
 {
@@ -21,10 +28,10 @@ public sealed class TargetExitPriceService(ITradingDbContext db, IFxRateProvider
     private readonly IOptions<BrokerOptions> _broker = broker;
     private readonly IOptions<FxOptions> _fxOptions = fxOptions;
 
-    public async Task<TargetExitPriceDto> CalculateAsync(Guid tradeId, decimal targetNetBase, decimal taxRatePct, CancellationToken cancellationToken = default)
+    public async Task<TargetExitPriceDto> CalculateAsync(Guid tradeId, decimal targetNetProfitBase, decimal taxRatePct, CancellationToken cancellationToken = default)
     {
-        if (targetNetBase <= 0)
-            throw new ArgumentOutOfRangeException(nameof(targetNetBase), "El neto objetivo debe ser > 0.");
+        if (targetNetProfitBase <= 0)
+            throw new ArgumentOutOfRangeException(nameof(targetNetProfitBase), "El beneficio neto objetivo debe ser > 0.");
         if (taxRatePct < 0 || taxRatePct >= 100)
             throw new ArgumentOutOfRangeException(nameof(taxRatePct), "El tipo de IRPF debe estar entre 0 y 100 (sin incluir 100).");
 
@@ -48,24 +55,17 @@ public sealed class TargetExitPriceService(ITradingDbContext db, IFxRateProvider
         var sellCommissionBase = _broker.Value.CommissionPerOrder;
         var rate = taxRatePct / 100m;
 
-        // Sin impuesto: el neto objetivo solo cubre comisión de venta (no hay ganancia que gravar).
-        var proceedsBase = targetNetBase + sellCommissionBase;
-        var gainBase = proceedsBase - costBasisBase - sellCommissionBase;
-
-        if (gainBase > 0)
-        {
-            // Con ganancia: despejar Proceeds de Neto = Proceeds·(1−r) − Comisión·(1−r) + r·CosteBase.
-            proceedsBase = (targetNetBase - rate * costBasisBase) / (1 - rate) + sellCommissionBase;
-            gainBase = proceedsBase - costBasisBase - sellCommissionBase;
-        }
-
-        var taxBase = gainBase > 0 ? gainBase * rate : 0m;
-        var netBase = proceedsBase - sellCommissionBase - taxBase;
+        // BeneficioNeto = Ganancia·(1−r)  =>  Ganancia = BeneficioNeto / (1−r). Al exigir
+        // BeneficioNeto > 0, la ganancia despejada es siempre > 0 (venta por encima del coste).
+        var gainBase = targetNetProfitBase / (1 - rate);
+        var taxBase = gainBase * rate;
+        var proceedsBase = gainBase + costBasisBase + sellCommissionBase;
+        var netProfitBase = gainBase - taxBase;
         var exitPrice = fxRate != 0 ? (proceedsBase / fxRate) / trade.Quantity : 0m;
 
         string? message = null;
         if (exitPrice <= 0)
-            message = "El neto objetivo indicado no da un precio de venta positivo; revisa el importe.";
+            message = "El beneficio neto indicado no da un precio de venta positivo; revisa el importe.";
 
         return new TargetExitPriceDto(
             trade.Id,
@@ -78,12 +78,12 @@ public sealed class TargetExitPriceService(ITradingDbContext db, IFxRateProvider
             Math.Round(costBasisBase, 4),
             Math.Round(sellCommissionBase, 4),
             taxRatePct,
-            targetNetBase,
+            targetNetProfitBase,
             Math.Round(exitPrice, 4),
             Math.Round(proceedsBase, 4),
             Math.Round(gainBase, 4),
             Math.Round(taxBase, 4),
-            Math.Round(netBase, 4),
+            Math.Round(netProfitBase, 4),
             message);
     }
 }
