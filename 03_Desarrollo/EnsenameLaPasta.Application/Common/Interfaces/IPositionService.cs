@@ -15,11 +15,22 @@ public interface IPositionService
     /// </summary>
     Task<Guid> OpenAsync(string symbol, decimal entryPrice, decimal quantity, DateTime? openedAtUtc = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Cierra una posición abierta por Id. Devuelve false si no existe o ya está cerrada.</summary>
-    Task<bool> CloseAsync(Guid id, decimal exitPrice, DateTime? closedAtUtc = null, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Cierra una posición abierta por Id. Devuelve false si no existe o ya está cerrada.
+    /// Si <paramref name="quantity"/> se indica y es menor que la cantidad del lote, hace un
+    /// CIERRE PARCIAL: la cantidad indicada se cierra (nuevo Trade) y el resto sigue abierto
+    /// bajo el mismo Id original.
+    /// </summary>
+    Task<bool> CloseAsync(Guid id, decimal exitPrice, DateTime? closedAtUtc = null, decimal? quantity = null, CancellationToken cancellationToken = default);
 
     /// <summary>Elimina una posición por Id (corrección de errores). Devuelve false si no existe.</summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Corrige una posición ABIERTA por Id (precio de entrada, cantidad y/o fecha de compra).
+    /// Devuelve false si no existe o ya está cerrada (las cerradas no se editan por aquí).
+    /// </summary>
+    Task<bool> EditAsync(Guid id, decimal entryPrice, decimal quantity, DateTime openedAtUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Importa posiciones desde un CSV: <c>symbol, entry, qty[, date[, exit[, closeDate]]]</c>.

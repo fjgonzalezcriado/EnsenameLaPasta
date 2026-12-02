@@ -103,6 +103,9 @@
         <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#fifoModal">
             🧾 Fiscal FIFO
         </button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#withholdingModal">
+            📋 Retenciones IRPF
+        </button>
     </div>
 
     <!-- Evolución de precios - Sistema de ventanas múltiples (HV-054) -->
@@ -350,6 +353,108 @@
     </div>
 </div>
 
+<!-- Modal: cerrar posición (con fecha de cierre editable) -->
+<div class="modal fade" id="closePositionModal" tabindex="-1" aria-labelledby="closePositionModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="closePositionModalLabel">✅ Cerrar posición</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="closePositionForm" autocomplete="off">
+                <div class="modal-body">
+                    <input type="hidden" id="closePosId" />
+                    <div class="mb-3">
+                        <label class="form-label">Símbolo</label>
+                        <input type="text" id="closePosSymbol" class="form-control" disabled />
+                        <div id="closePosName" class="form-text"></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6 mb-3">
+                            <label for="closePosExit" class="form-label">Precio de cierre (€)</label>
+                            <input type="number" id="closePosExit" class="form-control" min="0.0001" step="any" required />
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="closePosQty" class="form-label">Cantidad a cerrar</label>
+                            <input type="number" id="closePosQty" class="form-control" min="0.000001" step="any" />
+                            <div class="form-text">Menor que el total del lote = cierre parcial (el resto sigue abierto).</div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label for="closePosDate" class="form-label">Fecha de cierre</label>
+                        <input type="datetime-local" id="closePosDate" class="form-control" />
+                        <div class="form-text">Por defecto hoy; cámbiala si la posición se cerró en una fecha anterior (afecta al desglose por periodo).</div>
+                    </div>
+                    <div id="closePositionError" class="text-danger small mt-2" style="display:none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success" id="closePositionSubmit">Cerrar posición</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: precio de venta objetivo (HV-061) -->
+<div class="modal fade" id="targetPriceModal" tabindex="-1" aria-labelledby="targetPriceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="targetPriceModalLabel">🎯 Precio de venta para un neto objetivo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2" id="targetPriceSubtitle">—</p>
+                <form id="targetPriceForm" class="row g-2 align-items-end mb-2" autocomplete="off">
+                    <input type="hidden" id="targetPriceTradeId" />
+                    <div class="col-6">
+                        <label for="targetPriceNet" class="form-label">Neto que quiero obtener (€)</label>
+                        <div class="input-group">
+                            <input type="number" id="targetPriceNet" class="form-control" min="0.01" step="any" required />
+                            <span class="input-group-text">€</span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label for="targetPriceTaxRate" class="form-label">Tipo IRPF estimado (%)</label>
+                        <input type="number" id="targetPriceTaxRate" class="form-control" min="0" max="99.99" step="any" value="19" />
+                    </div>
+                    <div class="col-12 d-flex">
+                        <button type="submit" id="targetPriceSubmit" class="btn btn-warning flex-fill">🧮 Calcular</button>
+                    </div>
+                </form>
+                <p class="small text-muted mb-2">
+                    El neto, la comisión, la ganancia y el impuesto se calculan siempre en <strong>€</strong>, aunque el
+                    instrumento cotice en otra divisa — solo el precio de venta resultante se da en la divisa del
+                    instrumento, que es la que hay que indicar al cerrar la posición. Las ganancias patrimoniales no
+                    llevan retención a la venta; esto estima el IRPF que pagarás al declarar, con el tipo que indiques
+                    (19 % el tramo más bajo del ahorro; sube por tramos si tienes más rentas del ahorro ese año).
+                    Informativo, no asesoramiento fiscal.
+                </p>
+                <div id="targetPriceError" class="text-danger small mb-2" style="display:none;"></div>
+                <div id="targetPriceResult" style="display:none;">
+                    <div class="bg-body-secondary rounded p-3 text-center mb-3">
+                        <div class="small text-muted">Precio de venta necesario</div>
+                        <div class="fs-3 fw-semibold" id="targetPriceExit">—</div>
+                    </div>
+                    <div class="row g-2 small mb-2">
+                        <div class="col-6 col-md-3"><span class="text-muted">Coste base:</span> <strong id="targetPriceCostBasis">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">Comisión venta:</span> <strong id="targetPriceCommission">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">Ganancia:</span> <strong id="targetPriceGain">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">IRPF estimado:</span> <strong id="targetPriceTax">—</strong></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center bg-body-secondary rounded p-2 mb-2">
+                        <span>Neto resultante:</span>
+                        <strong id="targetPriceNetResult">—</strong>
+                    </div>
+                    <div id="targetPriceMessage" class="small text-warning mb-2" style="display:none;"></div>
+                    <button type="button" id="targetPriceUseBtn" class="btn btn-outline-primary w-100">✅ Usar este precio para cerrar la posición</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal: caja / efectivo -->
 <div class="modal fade" id="cashModal" tabindex="-1" aria-labelledby="cashModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -372,11 +477,16 @@
                         <label for="cashNote" class="form-label">Nota (opcional)</label>
                         <input type="text" id="cashNote" class="form-control" maxlength="200" placeholder="p.ej. transferencia" />
                     </div>
-                    <div class="col-12 col-sm-4 d-flex gap-2">
+                    <div class="col-6 col-sm-2">
+                        <label for="cashWithholding" class="form-label">Retención <small class="text-muted">(opcional)</small></label>
+                        <input type="number" id="cashWithholding" class="form-control" min="0" step="any" placeholder="p.ej. intereses" />
+                    </div>
+                    <div class="col-12 col-sm-2 d-flex gap-2">
                         <button type="button" id="cashDepositBtn" class="btn btn-success flex-fill">＋ Ingreso</button>
                         <button type="button" id="cashWithdrawBtn" class="btn btn-outline-danger flex-fill">－ Retirada</button>
                     </div>
                 </form>
+                <p class="small text-muted mb-2">Indica la retención solo en ingresos con IRPF (p.ej. intereses de la cuenta remunerada); se usa en "📋 Retenciones IRPF".</p>
                 <div id="cashError" class="text-danger small mb-2" style="display:none;"></div>
                 <div class="d-flex justify-content-between small text-muted mb-1">
                     <span>Movimientos</span>
@@ -389,11 +499,12 @@
                                 <th>Fecha</th>
                                 <th>Concepto</th>
                                 <th class="text-end">Importe</th>
+                                <th class="text-end">Retención</th>
                                 <th class="text-end"></th>
                             </tr>
                         </thead>
                         <tbody id="cashMovementsBody">
-                            <tr><td colspan="4" class="text-center text-muted">—</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted">—</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -462,10 +573,15 @@ AAPL,180.5,10,2026-05-20,195.3,2026-06-10   (trade cerrado)</pre>
                         <label for="divDate" class="form-label">Fecha</label>
                         <input type="datetime-local" id="divDate" class="form-control" />
                     </div>
+                    <div class="col-6 col-sm-2">
+                        <label for="divWithholding" class="form-label">Retención <small class="text-muted">(opcional)</small></label>
+                        <input type="number" id="divWithholding" class="form-control" min="0" step="any" placeholder="IRPF" />
+                    </div>
                     <div class="col-12 col-sm-2 d-flex">
                         <button type="submit" id="divSubmit" class="btn btn-info flex-fill">＋ Registrar</button>
                     </div>
                 </form>
+                <p class="small text-muted mb-2">La retención es la parte que Hacienda ya ha descontado (si el bróker la informa). Se usa en "📋 Retenciones IRPF" para rellenar la Declaración de la Renta.</p>
                 <div id="dividendError" class="text-danger small mb-2" style="display:none;"></div>
                 <div class="d-flex justify-content-between small text-muted mb-1">
                     <span>Dividendos</span>
@@ -478,11 +594,12 @@ AAPL,180.5,10,2026-05-20,195.3,2026-06-10   (trade cerrado)</pre>
                                 <th>Fecha</th>
                                 <th>Símbolo</th>
                                 <th class="text-end">Importe</th>
+                                <th class="text-end">Retención</th>
                                 <th class="text-end"></th>
                             </tr>
                         </thead>
                         <tbody id="dividendBody">
-                            <tr><td colspan="4" class="text-center text-muted">—</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted">—</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -550,6 +667,76 @@ AAPL,180.5,10,2026-05-20,195.3,2026-06-10   (trade cerrado)</pre>
                         <div class="col-6 col-md-3"><span class="text-muted">Producto total:</span> <strong id="fifoTotalProceeds">—</strong></div>
                         <div class="col-6 col-md-3"><span class="text-muted">Comisión venta:</span> <strong id="fifoSellCommission">—</strong></div>
                         <div class="col-6 col-md-3"><span class="text-muted">Ganancia estimada:</span> <strong id="fifoEstimatedGain">—</strong></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Retenciones IRPF (HV-060) -->
+<div class="modal fade" id="withholdingModal" tabindex="-1" aria-labelledby="withholdingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="withholdingModalLabel">📋 Retenciones IRPF para la Declaración de la Renta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">
+                    Bruto y retención de dividendos e intereses del año seleccionado, convertidos a la divisa base.
+                    Son los importes a declarar en las casillas de rendimientos del capital mobiliario. Informativo:
+                    no es asesoramiento fiscal y no sustituye el borrador de Hacienda.
+                </p>
+                <p class="small text-muted mb-3">
+                    <strong>Esto no incluye las ganancias por vender posiciones</strong> (ganancia patrimonial): a diferencia
+                    de dividendos e intereses, el bróker no retiene nada al vender acciones o ETFs — se declara la ganancia
+                    bruta y se liquida entera al presentar la Renta. Para eso usa
+                    <strong>🧾 Fiscal FIFO</strong> (simula una venta lote a lote) y
+                    <strong>🗓️ Resultados por periodo</strong> (PnL realizado ya agrupado por año/mes).
+                </p>
+                <p class="small text-warning mb-3">
+                    ⚠ <strong>Dividendos en divisa extranjera (marcados con 🌐 en la tabla):</strong> la retención del bróker
+                    puede mezclar la española (19%) con la retenida en origen por el país del valor (p.ej. EE. UU. suele
+                    retener un 15% adicional por convenio). Son dos casillas distintas en la Renta — "retenciones y pagos
+                    a cuenta" vs. <strong>deducción por doble imposición internacional</strong> — y esta app no las separa.
+                    Antes de declarar, contrasta estos importes con el certificado fiscal anual que emite el bróker.
+                </p>
+                <div class="d-flex align-items-end gap-2 mb-3">
+                    <div>
+                        <label for="withholdingYear" class="form-label">Año</label>
+                        <select id="withholdingYear" class="form-select"></select>
+                    </div>
+                    <button type="button" id="withholdingSubmit" class="btn btn-secondary">🧮 Calcular</button>
+                    <button type="button" id="withholdingExport" class="btn btn-outline-secondary" style="display:none;">⬇ Exportar CSV</button>
+                </div>
+                <div id="withholdingError" class="text-danger small mb-2" style="display:none;"></div>
+                <div id="withholdingResult" style="display:none;">
+                    <div class="row g-2 small mb-3">
+                        <div class="col-6 col-md-3"><span class="text-muted">Dividendos bruto:</span> <strong id="whDivGross">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">Dividendos retención:</span> <strong id="whDivWithheld">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">Intereses bruto:</span> <strong id="whIntGross">—</strong></div>
+                        <div class="col-6 col-md-3"><span class="text-muted">Intereses retención:</span> <strong id="whIntWithheld">—</strong></div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center bg-body-secondary rounded p-2 mb-2">
+                        <span>Total bruto a declarar: <strong id="whTotalGross">—</strong></span>
+                        <span>Total retención ya practicada: <strong id="whTotalWithheld">—</strong></span>
+                    </div>
+                    <div id="whMissingNote" class="small text-warning mb-2" style="display:none;"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Origen</th>
+                                    <th class="text-end">Bruto</th>
+                                    <th class="text-end">Retención</th>
+                                </tr>
+                            </thead>
+                            <tbody id="withholdingItemsBody">
+                                <tr><td colspan="4" class="text-center text-muted">—</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>

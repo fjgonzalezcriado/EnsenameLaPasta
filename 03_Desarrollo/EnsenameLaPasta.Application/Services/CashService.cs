@@ -16,7 +16,7 @@ public sealed class CashService(ITradingDbContext db, TimeProvider time) : ICash
             .OrderByDescending(m => m.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return [.. movements.Select(m => new CashMovementDto(m.Id, m.Amount, m.Note, m.Currency, m.CreatedAt))];
+        return [.. movements.Select(m => new CashMovementDto(m.Id, m.Amount, m.Note, m.Currency, m.CreatedAt, m.WithholdingTax, m.GrossAmount))];
     }
 
     public async Task<decimal> GetNetDepositsAsync(CancellationToken cancellationToken = default)
@@ -26,9 +26,9 @@ public sealed class CashService(ITradingDbContext db, TimeProvider time) : ICash
         return amounts.Sum();
     }
 
-    public async Task<Guid> AddAsync(decimal amount, string? note, DateTime? createdAtUtc = null, string? currency = "EUR", CancellationToken cancellationToken = default)
+    public async Task<Guid> AddAsync(decimal amount, string? note, DateTime? createdAtUtc = null, string? currency = "EUR", decimal? withholdingTax = null, CancellationToken cancellationToken = default)
     {
-        var movement = CashMovement.Create(amount, note, createdAtUtc ?? _time.GetUtcNow().UtcDateTime, currency);
+        var movement = CashMovement.Create(amount, note, createdAtUtc ?? _time.GetUtcNow().UtcDateTime, currency, withholdingTax);
         _db.CashMovements.Add(movement);
         await _db.SaveChangesAsync(cancellationToken);
         return movement.Id;

@@ -46,6 +46,33 @@ public sealed class Trade
         };
     }
 
+    /// <summary>Reduce la cantidad de una posición abierta (cierre parcial: la parte vendida se registra en otro Trade).</summary>
+    public void ReduceQuantity(decimal amount)
+    {
+        if (Status != TradeStatus.Open)
+            throw new InvalidOperationException("Solo se puede reducir la cantidad de una posición abierta.");
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "La cantidad a reducir debe ser > 0.");
+        if (amount >= Quantity)
+            throw new ArgumentOutOfRangeException(nameof(amount), "La cantidad a reducir debe ser menor que la cantidad actual.");
+        Quantity -= amount;
+    }
+
+    /// <summary>Corrige los datos de una posición abierta (precio de entrada, cantidad y/o fecha de compra).</summary>
+    public void EditOpen(decimal entryPrice, decimal quantity, DateTime createdAtUtc)
+    {
+        if (Status != TradeStatus.Open)
+            throw new InvalidOperationException("Solo se puede editar una posición abierta.");
+        if (entryPrice <= 0)
+            throw new ArgumentOutOfRangeException(nameof(entryPrice), "EntryPrice debe ser > 0.");
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity debe ser > 0.");
+
+        EntryPrice = entryPrice;
+        Quantity = quantity;
+        CreatedAt = createdAtUtc;
+    }
+
     public void Close(decimal exitPrice, DateTime closedAtUtc)
     {
         if (Status == TradeStatus.Closed)

@@ -7,6 +7,8 @@ namespace EnsenameLaPasta.Domain.Entities;
 public sealed class CashMovement
 {
     public Guid Id { get; private set; }
+
+    /// <summary>Importe neto del movimiento (si es un ingreso con retención, ya descontada).</summary>
     public decimal Amount { get; private set; }
     public string Note { get; private set; } = string.Empty;
 
@@ -15,12 +17,23 @@ public sealed class CashMovement
 
     public DateTime CreatedAt { get; private set; }
 
+    /// <summary>
+    /// Retención (IRPF) practicada sobre este movimiento, cuando aplica (típicamente intereses de
+    /// la cuenta remunerada; HV-060). <c>null</c> si no aplica o se desconoce.
+    /// </summary>
+    public decimal? WithholdingTax { get; private set; }
+
+    /// <summary>Importe bruto (antes de retención). <c>null</c> si <see cref="WithholdingTax"/> es desconocido.</summary>
+    public decimal? GrossAmount => WithholdingTax.HasValue ? Amount + WithholdingTax.Value : null;
+
     private CashMovement() { }
 
-    public static CashMovement Create(decimal amount, string? note, DateTime createdAtUtc, string? currency = "EUR")
+    public static CashMovement Create(decimal amount, string? note, DateTime createdAtUtc, string? currency = "EUR", decimal? withholdingTax = null)
     {
         if (amount == 0)
             throw new ArgumentException("El importe del movimiento no puede ser 0.", nameof(amount));
+        if (withholdingTax is < 0)
+            throw new ArgumentOutOfRangeException(nameof(withholdingTax), "La retención no puede ser negativa.");
 
         var ccy = (currency ?? string.Empty).Trim().ToUpperInvariant();
 
@@ -30,7 +43,8 @@ public sealed class CashMovement
             Amount = amount,
             Note = (note ?? string.Empty).Trim(),
             Currency = ccy.Length == 0 ? "EUR" : ccy,
-            CreatedAt = createdAtUtc
+            CreatedAt = createdAtUtc,
+            WithholdingTax = withholdingTax
         };
     }
 }

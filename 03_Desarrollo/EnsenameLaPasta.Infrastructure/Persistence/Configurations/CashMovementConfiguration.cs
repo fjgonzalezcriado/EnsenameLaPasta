@@ -13,6 +13,7 @@ internal sealed class CashMovementConfiguration : IEntityTypeConfiguration<CashM
 
         // SQLite no tiene decimal nativo. Almacenar como TEXT preserva precisión.
         builder.Property(m => m.Amount).HasConversion<string>();
+        builder.Property(m => m.WithholdingTax).HasConversion<string?>();
 
         builder.Property(m => m.Note).HasMaxLength(200);
         builder.Property(m => m.Currency).HasMaxLength(8);

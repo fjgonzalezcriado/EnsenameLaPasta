@@ -36,14 +36,33 @@ public sealed class PositionService(ITradingDbContext db, IWatchlistService watc
         return trade.Id;
     }
 
-    public async Task<bool> CloseAsync(Guid id, decimal exitPrice, DateTime? closedAtUtc = null, CancellationToken cancellationToken = default)
+    public async Task<bool> CloseAsync(Guid id, decimal exitPrice, DateTime? closedAtUtc = null, decimal? quantity = null, CancellationToken cancellationToken = default)
     {
         var trade = await _db.Trades.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
         if (trade is null || trade.Status == TradeStatus.Closed)
             return false;
 
-        trade.Close(exitPrice, closedAtUtc ?? _time.GetUtcNow().UtcDateTime);
-        trade.AddCommission(OrderFee);   // comisión por orden de venta (HV-050)
+        if (quantity.HasValue && quantity.Value > trade.Quantity)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "La cantidad a cerrar no puede superar la cantidad de la posición.");
+
+        var closedAt = closedAtUtc ?? _time.GetUtcNow().UtcDateTime;
+
+        if (quantity.HasValue && quantity.Value < trade.Quantity)
+        {
+            // Cierre parcial: la cantidad indicada se extrae como un Trade nuevo ya cerrado;
+            // el resto sigue abierto bajo el Trade original (misma entrada/fecha de apertura).
+            var closedPortion = Trade.Open(trade.Symbol, trade.EntryPrice, quantity.Value, trade.CreatedAt);
+            closedPortion.Close(exitPrice, closedAt);
+            closedPortion.AddCommission(OrderFee);   // comisión por la orden de venta (HV-050)
+            trade.ReduceQuantity(quantity.Value);
+            _db.Trades.Add(closedPortion);
+        }
+        else
+        {
+            trade.Close(exitPrice, closedAt);
+            trade.AddCommission(OrderFee);   // comisión por orden de venta (HV-050)
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -55,6 +74,17 @@ public sealed class PositionService(ITradingDbContext db, IWatchlistService watc
             return false;
 
         _db.Trades.Remove(trade);
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> EditAsync(Guid id, decimal entryPrice, decimal quantity, DateTime openedAtUtc, CancellationToken cancellationToken = default)
+    {
+        var trade = await _db.Trades.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (trade is null || trade.Status == TradeStatus.Closed)
+            return false;
+
+        trade.EditOpen(entryPrice, quantity, openedAtUtc);
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -155,7 +185,7 @@ public sealed class PositionService(ITradingDbContext db, IWatchlistService watc
             {
                 var id = await OpenAsync(symbol, entry, qty, openedAt, cancellationToken);
                 if (exit.HasValue)
-                    await CloseAsync(id, exit.Value, closedAt ?? openedAt, cancellationToken);
+                    await CloseAsync(id, exit.Value, closedAt ?? openedAt, cancellationToken: cancellationToken);
                 imported++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

@@ -16,12 +16,12 @@ public sealed class DividendService(ITradingDbContext db, TimeProvider time) : I
             .OrderByDescending(d => d.ReceivedAt)
             .ToListAsync(cancellationToken);
 
-        return [.. items.Select(d => new DividendDto(d.Id, d.Symbol, d.Amount, d.Currency, d.ReceivedAt, d.Note))];
+        return [.. items.Select(d => new DividendDto(d.Id, d.Symbol, d.Amount, d.Currency, d.ReceivedAt, d.Note, d.WithholdingTax, d.GrossAmount))];
     }
 
-    public async Task<Guid> AddAsync(string symbol, decimal amount, DateTime? receivedAtUtc = null, string? currency = "EUR", string? note = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> AddAsync(string symbol, decimal amount, DateTime? receivedAtUtc = null, string? currency = "EUR", string? note = null, decimal? withholdingTax = null, CancellationToken cancellationToken = default)
     {
-        var dividend = Dividend.Create(symbol, amount, receivedAtUtc ?? _time.GetUtcNow().UtcDateTime, currency, note);
+        var dividend = Dividend.Create(symbol, amount, receivedAtUtc ?? _time.GetUtcNow().UtcDateTime, currency, note, withholdingTax);
         _db.Dividends.Add(dividend);
         await _db.SaveChangesAsync(cancellationToken);
         return dividend.Id;

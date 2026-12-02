@@ -22,7 +22,7 @@ public sealed class CashController(ICashService cash) : Controller
 
         try
         {
-            var id = await _cash.AddAsync(request.Amount, request.Note, request.CreatedAt, request.Currency, cancellationToken);
+            var id = await _cash.AddAsync(request.Amount, request.Note, request.CreatedAt, request.Currency, request.WithholdingTax, cancellationToken);
             return Json(new { id });
         }
         catch (ArgumentException ex)
@@ -38,5 +38,5 @@ public sealed class CashController(ICashService cash) : Controller
         return ok ? NoContent() : NotFound();
     }
 
-    public sealed record CashMovementRequest(decimal Amount, string? Note, DateTime? CreatedAt, string? Currency);
+    public sealed record CashMovementRequest(decimal Amount, string? Note, DateTime? CreatedAt, string? Currency, decimal? WithholdingTax = null);
 }

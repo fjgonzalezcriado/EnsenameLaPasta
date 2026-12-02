@@ -33,10 +33,15 @@
     // Divisa de cotización por símbolo (HV-037): se alimenta de posiciones (openTrades) y de la
     // watchlist (/api/instruments/tracked). Se usa para mostrar la variación del rango en su moneda.
     const symbolCurrency = {};
+    // Nombre del activo por símbolo (de la watchlist, /api/instruments/tracked); se usa para
+    // mostrarlo junto al símbolo en el modal de cierre de posición.
+    const symbolName = {};
     // Símbolos con el detalle de lotes desplegado (HV-053). renderOpenTrades reconstruye el tbody
     // en cada refresco (polling), así que el estado de expansión debe vivir fuera del DOM o se
     // pierde y la fila se "auto-colapsa" al siguiente refresco.
     const expandedGroups = new Set();
+    // Id del lote en edición (modal "Nueva posición" reutilizado para editar); null = modo alta.
+    let editingPositionId = null;
 
     // ── Formateadores (es-ES) ──────────────────────────────────────────────
     const EUR = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -155,8 +160,15 @@
             + '<td class="' + signClass(t.returnPct) + '">' + pctSigned(t.returnPct) + '</td>'
             + '<td><small>' + new Date(t.createdAt).toLocaleString('es-ES') + '</small></td>'
             + (viewerMode ? '' : ('<td class="text-end text-nowrap">'
+                + '<button type="button" class="btn btn-outline-secondary btn-sm py-0 me-1" '
+                + 'data-edit="' + t.id + '" data-symbol="' + t.symbol + '" data-entry="' + t.entryPrice + '" '
+                + 'data-qty="' + t.quantity + '" data-created="' + t.createdAt + '" title="Editar precio/cantidad/fecha de compra">✏️</button>'
+                + '<button type="button" class="btn btn-outline-warning btn-sm py-0 me-1" '
+                + 'data-target="' + t.id + '" data-symbol="' + t.symbol + '" data-currency="' + (t.currency || '') + '" '
+                + 'data-entry="' + t.entryPrice + '" data-qty="' + t.quantity + '" '
+                + 'title="Calcular el precio de venta para obtener un neto objetivo (comisión + IRPF)">🎯</button>'
                 + '<button type="button" class="btn btn-outline-primary btn-sm py-0 me-1" '
-                + 'data-close="' + t.id + '" data-symbol="' + t.symbol + '" data-price="' + t.currentPrice + '">Cerrar</button>'
+                + 'data-close="' + t.id + '" data-symbol="' + t.symbol + '" data-price="' + t.currentPrice + '" data-qty="' + t.quantity + '">Cerrar</button>'
                 + '<button type="button" class="btn btn-outline-danger btn-sm py-0" '
                 + 'data-del="' + t.id + '" data-symbol="' + t.symbol + '" title="Eliminar del seguimiento">✕</button>'
                 + '</td>'))
@@ -1525,29 +1537,37 @@
                 });
                 return;
             }
+            const editBtn = e.target.closest('[data-edit]');
+            const targetBtn = e.target.closest('[data-target]');
             const closeBtn = e.target.closest('[data-close]');
             const delBtn = e.target.closest('[data-del]');
+            if (editBtn) {
+                openEditPositionModal(
+                    editBtn.getAttribute('data-edit'),
+                    editBtn.getAttribute('data-symbol') || '',
+                    editBtn.getAttribute('data-entry') || '',
+                    editBtn.getAttribute('data-qty') || '',
+                    editBtn.getAttribute('data-created') || ''
+                );
+                return;
+            }
+            if (targetBtn) {
+                openTargetPriceModal(
+                    targetBtn.getAttribute('data-target'),
+                    targetBtn.getAttribute('data-symbol') || '',
+                    targetBtn.getAttribute('data-currency') || '',
+                    targetBtn.getAttribute('data-entry') || '',
+                    targetBtn.getAttribute('data-qty') || ''
+                );
+                return;
+            }
             if (closeBtn) {
-                const id = closeBtn.getAttribute('data-close');
-                const sym = closeBtn.getAttribute('data-symbol') || '';
-                const cur = closeBtn.getAttribute('data-price') || '';
-                const input = prompt('Cerrar ' + sym + ' — precio de cierre (€):', cur);
-                if (input === null) return;
-                const exit = parseFloat(String(input).replace(',', '.'));
-                if (!(exit > 0)) { alert('Precio de cierre inválido.'); return; }
-                closeBtn.disabled = true;
-                try {
-                    const resp = await fetch('/api/positions/' + encodeURIComponent(id) + '/close', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ exitPrice: exit })
-                    });
-                    if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
-                    fetchAndRender(false);
-                } catch (err) {
-                    closeBtn.disabled = false;
-                    alert('No se pudo cerrar la posición: ' + err.message);
-                }
+                openClosePositionModal(
+                    closeBtn.getAttribute('data-close'),
+                    closeBtn.getAttribute('data-symbol') || '',
+                    closeBtn.getAttribute('data-price') || '',
+                    closeBtn.getAttribute('data-qty') || ''
+                );
                 return;
             }
             if (delBtn) {
@@ -1567,6 +1587,32 @@
         });
     }
 
+    // Abre el modal "Nueva posición" en modo EDICIÓN sobre un lote abierto existente: permite
+    // corregir precio de entrada, cantidad y/o fecha de compra (symbol no se toca: cambiar de
+    // instrumento no es una "edición", es otra posición).
+    function openEditPositionModal(id, symbol, entryPrice, quantity, createdAtIso) {
+        const modalEl = document.getElementById('positionModal');
+        if (!modalEl) return;
+        editingPositionId = id;
+        const symInput = document.getElementById('posSymbol');
+        const entryInput = document.getElementById('posEntry');
+        const qtyInput = document.getElementById('posQty');
+        const dateInput = document.getElementById('posDate');
+        if (symInput) { symInput.value = symbol || ''; symInput.disabled = true; }
+        if (entryInput) entryInput.value = entryPrice || '';
+        if (qtyInput) qtyInput.value = quantity || '';
+        if (dateInput && createdAtIso) {
+            const d = new Date(createdAtIso);
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            dateInput.value = d.toISOString().slice(0, 16);
+        }
+        const labelEl = document.getElementById('positionModalLabel');
+        if (labelEl) labelEl.textContent = '✏️ Editar posición';
+        const submitBtn = document.getElementById('positionSubmit');
+        if (submitBtn) submitBtn.textContent = 'Guardar cambios';
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
     function initPositionModal() {
         const modalEl = document.getElementById('positionModal');
         const form = document.getElementById('positionForm');
@@ -1584,6 +1630,7 @@
 
         modalEl.addEventListener('shown.bs.modal', async function () {
             if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+            if (editingPositionId) { if (symInput) symInput.focus(); return; }   // modo edición: ya precargado
             if (dateInput && !dateInput.value) {
                 const now = new Date();
                 now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -1607,6 +1654,18 @@
             if (symInput) symInput.focus();
         });
 
+        // Al cerrar el modal (editando o no), siempre se vuelve al modo "alta" por defecto.
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            editingPositionId = null;
+            if (symInput) symInput.disabled = false;
+            const labelEl = document.getElementById('positionModalLabel');
+            if (labelEl) labelEl.textContent = '➕ Nueva posición';
+            const submitBtn = document.getElementById('positionSubmit');
+            if (submitBtn) submitBtn.textContent = 'Crear posición';
+            form.reset();
+            if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+        });
+
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
             if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
@@ -1621,19 +1680,193 @@
             const submitBtn = document.getElementById('positionSubmit');
             if (submitBtn) submitBtn.disabled = true;
             try {
-                const resp = await fetch('/api/positions', {
+                const editId = editingPositionId;
+                const resp = editId
+                    ? await fetch('/api/positions/' + encodeURIComponent(editId), {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ entryPrice: entryPrice, quantity: quantity, openedAt: openedAt })
+                    })
+                    : await fetch('/api/positions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ symbol: symbol, entryPrice: entryPrice, quantity: quantity, openedAt: openedAt })
+                    });
+                if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                refreshTrackedCurrencies();
+                if (!editId) createPriceWindow(symbol.toUpperCase());   // abre su ventana si no la tenía (HV-054)
+                fetchAndRender(true);
+            } catch (err) {
+                showPosError((editingPositionId ? 'No se pudo guardar la posición: ' : 'No se pudo crear la posición: ') + err.message);
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+    }
+
+    // ── Cerrar posición con fecha de cierre editable (sustituye al prompt()) ──
+    // Admite cierre PARCIAL: si se indica una cantidad menor que la del lote, el backend
+    // parte la posición (la parte vendida se cierra, el resto sigue abierto).
+    function openClosePositionModal(id, symbol, currentPrice, lotQty) {
+        const modalEl = document.getElementById('closePositionModal');
+        if (!modalEl) return;
+        document.getElementById('closePosId').value = id || '';
+        document.getElementById('closePosSymbol').value = symbol || '';
+        const nameEl = document.getElementById('closePosName');
+        if (nameEl) nameEl.textContent = (symbol && symbolName[symbol]) ? symbolName[symbol] : '';
+        document.getElementById('closePosExit').value = currentPrice || '';
+        const qtyInput = document.getElementById('closePosQty');
+        if (qtyInput) {
+            qtyInput.value = lotQty || '';
+            qtyInput.max = lotQty || '';
+        }
+        const dateInput = document.getElementById('closePosDate');
+        if (dateInput) {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            dateInput.value = now.toISOString().slice(0, 16);
+        }
+        const errBox = document.getElementById('closePositionError');
+        if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    // ── Precio de venta objetivo (HV-061): despeja el precio para un neto deseado ──
+    function openTargetPriceModal(id, symbol, currency, entryPrice, qty) {
+        const modalEl = document.getElementById('targetPriceModal');
+        if (!modalEl) return;
+        document.getElementById('targetPriceTradeId').value = id || '';
+        modalEl.setAttribute('data-symbol', symbol || '');
+        modalEl.setAttribute('data-currency', currency || '');
+        modalEl.setAttribute('data-qty', qty || '');
+        const subtitle = document.getElementById('targetPriceSubtitle');
+        if (subtitle) {
+            subtitle.textContent = symbol + ' · ' + num(qty) + ' uds · entrada ' + money(entryPrice, currency);
+        }
+        const netInput = document.getElementById('targetPriceNet');
+        if (netInput) netInput.value = '';
+        const errBox = document.getElementById('targetPriceError');
+        if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+        const resultBox = document.getElementById('targetPriceResult');
+        if (resultBox) resultBox.style.display = 'none';
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    function initTargetPriceModal() {
+        const modalEl = document.getElementById('targetPriceModal');
+        const form = document.getElementById('targetPriceForm');
+        if (!modalEl || !form) return;
+        const errBox = document.getElementById('targetPriceError');
+        const resultBox = document.getElementById('targetPriceResult');
+        const messageEl = document.getElementById('targetPriceMessage');
+        const useBtn = document.getElementById('targetPriceUseBtn');
+        let lastResult = null;
+
+        function showErr(m) { if (errBox) { errBox.textContent = m; errBox.style.display = ''; } if (resultBox) resultBox.style.display = 'none'; }
+        function clearErr() { if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; } }
+
+        modalEl.addEventListener('shown.bs.modal', function () {
+            const netInput = document.getElementById('targetPriceNet');
+            if (netInput) netInput.focus();
+        });
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            clearErr();
+            const tradeId = document.getElementById('targetPriceTradeId').value;
+            const targetNet = parseFloat(String(document.getElementById('targetPriceNet').value).replace(',', '.'));
+            const taxRatePct = parseFloat(String(document.getElementById('targetPriceTaxRate').value).replace(',', '.'));
+            if (!(targetNet > 0)) { showErr('Indica el neto que quieres obtener (> 0).'); return; }
+            if (!(taxRatePct >= 0 && taxRatePct < 100)) { showErr('El tipo de IRPF debe estar entre 0 y 100 (sin incluir 100).'); return; }
+
+            try {
+                const qs = new URLSearchParams({ tradeId: tradeId, targetNet: String(targetNet), taxRatePct: String(taxRatePct) });
+                const resp = await fetch('/api/tax/target-exit-price?' + qs.toString());
+                if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
+                const data = await resp.json();
+                lastResult = data;
+                const ccy = data.currency || '';        // divisa nativa: solo para el precio de venta
+                const baseCcy = data.baseCurrency || 'EUR'; // resto de importes, siempre en divisa base
+
+                document.getElementById('targetPriceExit').textContent = money(data.requiredExitPrice, ccy);
+                document.getElementById('targetPriceCostBasis').textContent = money(data.costBasisBase, baseCcy);
+                document.getElementById('targetPriceCommission').textContent = money(data.sellCommissionBase, baseCcy);
+                const gainEl = document.getElementById('targetPriceGain');
+                gainEl.textContent = money(data.estimatedGainBase, baseCcy);
+                gainEl.className = signClass(data.estimatedGainBase);
+                document.getElementById('targetPriceTax').textContent = money(data.estimatedTaxBase, baseCcy);
+                document.getElementById('targetPriceNetResult').textContent = money(data.estimatedNetBase, baseCcy);
+
+                if (data.message) { messageEl.textContent = '⚠ ' + data.message; messageEl.style.display = ''; }
+                else { messageEl.style.display = 'none'; }
+
+                if (resultBox) resultBox.style.display = '';
+            } catch (err) {
+                showErr('No se pudo calcular: ' + err.message);
+            }
+        });
+
+        if (useBtn) {
+            useBtn.addEventListener('click', function () {
+                if (!lastResult) return;
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                openClosePositionModal(lastResult.tradeId, lastResult.symbol, lastResult.requiredExitPrice, lastResult.quantity);
+            });
+        }
+    }
+
+    function initClosePositionModal() {
+        const modalEl = document.getElementById('closePositionModal');
+        const form = document.getElementById('closePositionForm');
+        if (!modalEl || !form) return;
+        const idInput = document.getElementById('closePosId');
+        const exitInput = document.getElementById('closePosExit');
+        const qtyInput = document.getElementById('closePosQty');
+        const dateInput = document.getElementById('closePosDate');
+        const errBox = document.getElementById('closePositionError');
+
+        function showError(msg) {
+            if (errBox) { errBox.textContent = msg; errBox.style.display = ''; } else { alert(msg); }
+        }
+
+        modalEl.addEventListener('shown.bs.modal', function () {
+            exitInput.focus();
+            exitInput.select();
+        });
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+            const id = idInput.value;
+            const exit = parseFloat(String(exitInput.value).replace(',', '.'));
+            if (!(exit > 0)) { showError('El precio de cierre debe ser > 0.'); return; }
+            const closedAt = (dateInput && dateInput.value) ? new Date(dateInput.value).toISOString() : null;
+            const lotMax = qtyInput ? parseFloat(String(qtyInput.max).replace(',', '.')) : NaN;
+            const rawQty = qtyInput ? String(qtyInput.value).trim() : '';
+            let quantity = null;
+            if (rawQty) {
+                quantity = parseFloat(rawQty.replace(',', '.'));
+                if (!(quantity > 0)) { showError('La cantidad a cerrar debe ser > 0.'); return; }
+                if (Number.isFinite(lotMax) && quantity > lotMax) {
+                    showError('La cantidad a cerrar no puede superar la cantidad del lote (' + lotMax + ').');
+                    return;
+                }
+            }
+
+            const submitBtn = document.getElementById('closePositionSubmit');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const resp = await fetch('/api/positions/' + encodeURIComponent(id) + '/close', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ symbol: symbol, entryPrice: entryPrice, quantity: quantity, openedAt: openedAt })
+                    body: JSON.stringify({ exitPrice: exit, closedAt: closedAt, quantity: quantity })
                 });
                 if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
                 window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-                form.reset();
-                refreshTrackedCurrencies();
-                createPriceWindow(symbol.toUpperCase());   // abre su ventana si no la tenía (HV-054)
-                fetchAndRender(true);
+                fetchAndRender(false);
             } catch (err) {
-                showPosError('No se pudo crear la posición: ' + err.message);
+                showError('No se pudo cerrar la posición: ' + err.message);
             } finally {
                 if (submitBtn) submitBtn.disabled = false;
             }
@@ -1712,6 +1945,7 @@
         const amountInput = document.getElementById('cashAmount');
         const currencyInput = document.getElementById('cashCurrency');
         const noteInput = document.getElementById('cashNote');
+        const withholdingInput = document.getElementById('cashWithholding');
         const errBox = document.getElementById('cashError');
         const body = document.getElementById('cashMovementsBody');
         const netEl = document.getElementById('cashNetDeposits');
@@ -1736,7 +1970,7 @@
                     netEl.textContent = parts.length ? parts.join(' · ') : money(0, 'EUR');
                 }
                 if (!items.length) {
-                    body.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin movimientos</td></tr>';
+                    body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Sin movimientos</td></tr>';
                     return;
                 }
                 body.innerHTML = items.map(function (m) {
@@ -1744,12 +1978,13 @@
                         + '<td><small>' + new Date(m.createdAt).toLocaleString('es-ES') + '</small></td>'
                         + '<td>' + escapeHtml(m.note || (m.amount >= 0 ? 'Ingreso' : 'Retirada')) + '</td>'
                         + '<td class="text-end ' + signClass(m.amount) + '">' + money(m.amount, m.currency) + '</td>'
+                        + '<td class="text-end text-muted">' + (m.withholdingTax != null ? money(m.withholdingTax, m.currency) : '—') + '</td>'
                         + '<td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" '
                         + 'data-cash-del="' + m.id + '" title="Eliminar movimiento">✕</button></td>'
                         + '</tr>';
                 }).join('');
             } catch (e) {
-                body.innerHTML = '<tr><td colspan="4" class="text-center text-danger">Error al cargar: ' + escapeHtml(e.message) + '</td></tr>';
+                body.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error al cargar: ' + escapeHtml(e.message) + '</td></tr>';
             }
         }
 
@@ -1758,15 +1993,18 @@
             const amt = parseFloat(String(amountInput.value).replace(',', '.'));
             if (!(amt > 0)) { showErr('Indica un importe > 0.'); return; }
             const currency = ((currencyInput && currencyInput.value) || 'EUR').trim().toUpperCase() || 'EUR';
+            const withholdingRaw = (withholdingInput && withholdingInput.value) ? parseFloat(String(withholdingInput.value).replace(',', '.')) : null;
+            const withholdingTax = (withholdingRaw !== null && !Number.isNaN(withholdingRaw) && withholdingRaw > 0) ? withholdingRaw : null;
             try {
                 const resp = await fetch('/api/cash', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ amount: sign * amt, note: noteInput.value || '', currency: currency })
+                    body: JSON.stringify({ amount: sign * amt, note: noteInput.value || '', currency: currency, withholdingTax: withholdingTax })
                 });
                 if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
                 amountInput.value = '';
                 noteInput.value = '';
+                if (withholdingInput) withholdingInput.value = '';
                 await loadMovements();
                 fetchAndRender(false);
             } catch (e) {
@@ -1839,7 +2077,10 @@
             const resp = await fetch('/api/instruments/tracked');
             if (!resp.ok) return;
             const items = await resp.json();
-            (items || []).forEach(function (s) { if (s.currency) symbolCurrency[s.symbol] = s.currency; });
+            (items || []).forEach(function (s) {
+                if (s.currency) symbolCurrency[s.symbol] = s.currency;
+                if (s.name) symbolName[s.symbol] = s.name;
+            });
         } catch (e) { }
     }
 
@@ -1851,6 +2092,7 @@
         const amtInput = document.getElementById('divAmount');
         const curInput = document.getElementById('divCurrency');
         const dateInput = document.getElementById('divDate');
+        const withholdingInput = document.getElementById('divWithholding');
         const errBox = document.getElementById('dividendError');
         const body = document.getElementById('dividendBody');
         const totalEl = document.getElementById('dividendTotal');
@@ -1871,17 +2113,18 @@
                     const parts = Object.keys(byCcy).sort().map(function (c) { return money(byCcy[c], c); });
                     totalEl.textContent = parts.length ? parts.join(' · ') : money(0, 'EUR');
                 }
-                if (!items.length) { body.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin dividendos</td></tr>'; return; }
+                if (!items.length) { body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Sin dividendos</td></tr>'; return; }
                 body.innerHTML = items.map(function (d) {
                     return '<tr>'
                         + '<td><small>' + new Date(d.receivedAt).toLocaleString('es-ES') + '</small></td>'
                         + '<td><strong>' + escapeHtml(d.symbol) + '</strong></td>'
                         + '<td class="text-end text-success">' + money(d.amount, d.currency) + '</td>'
+                        + '<td class="text-end text-muted">' + (d.withholdingTax != null ? money(d.withholdingTax, d.currency) : '—') + '</td>'
                         + '<td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" data-div-del="' + d.id + '" title="Eliminar">✕</button></td>'
                         + '</tr>';
                 }).join('');
             } catch (e) {
-                body.innerHTML = '<tr><td colspan="4" class="text-center text-danger">Error: ' + escapeHtml(e.message) + '</td></tr>';
+                body.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error: ' + escapeHtml(e.message) + '</td></tr>';
             }
         }
 
@@ -1906,13 +2149,16 @@
             if (!symbol) { showErr('Indica un símbolo.'); return; }
             if (!(amount > 0)) { showErr('El importe debe ser > 0.'); return; }
             const receivedAt = (dateInput && dateInput.value) ? new Date(dateInput.value).toISOString() : null;
+            const withholdingRaw = (withholdingInput && withholdingInput.value) ? parseFloat(String(withholdingInput.value).replace(',', '.')) : null;
+            const withholdingTax = (withholdingRaw !== null && !Number.isNaN(withholdingRaw) && withholdingRaw > 0) ? withholdingRaw : null;
             try {
                 const resp = await fetch('/api/dividends', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ symbol: symbol, amount: amount, currency: currency, receivedAt: receivedAt })
+                    body: JSON.stringify({ symbol: symbol, amount: amount, currency: currency, receivedAt: receivedAt, withholdingTax: withholdingTax })
                 });
                 if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
                 amtInput.value = '';
+                if (withholdingInput) withholdingInput.value = '';
                 await load();
                 fetchAndRender(false);   // el PnL/efectivo reflejan el dividendo
                 fetchBreakdown();        // aparece en el desglose por periodo
@@ -2012,6 +2258,127 @@
         });
     }
 
+    // ── Retenciones IRPF (HV-060): resumen anual de dividendos+intereses para la Renta ──
+    function initWithholdingModal() {
+        const modalEl = document.getElementById('withholdingModal');
+        if (!modalEl) return;
+        const yearSelect = document.getElementById('withholdingYear');
+        const submitBtn = document.getElementById('withholdingSubmit');
+        const exportBtn = document.getElementById('withholdingExport');
+        const errBox = document.getElementById('withholdingError');
+        const resultBox = document.getElementById('withholdingResult');
+        const missingNote = document.getElementById('whMissingNote');
+        const itemsBody = document.getElementById('withholdingItemsBody');
+        let lastData = null;
+
+        function showErr(m) {
+            if (errBox) { errBox.textContent = m; errBox.style.display = ''; }
+            if (resultBox) resultBox.style.display = 'none';
+            if (exportBtn) exportBtn.style.display = 'none';
+        }
+        function clearErr() { if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; } }
+
+        function csvEscape(v) {
+            const s = String(v == null ? '' : v);
+            return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }
+
+        function exportCsv() {
+            if (!lastData) return;
+            const rows = [['fecha', 'origen', 'etiqueta', 'bruto', 'retencion', 'divisa']];
+            (lastData.items || []).forEach(function (it) {
+                rows.push([new Date(it.date).toISOString().slice(0, 10), it.source, it.label, it.gross, it.withheld, it.currency]);
+            });
+            rows.push([]);
+            rows.push(['TOTAL', '', '', lastData.totalGross, lastData.totalWithheld, lastData.baseCurrency]);
+            const csv = rows.map(function (r) { return r.map(csvEscape).join(','); }).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'retenciones-irpf-' + lastData.year + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function ensureYearOption(year) {
+            if (!yearSelect || !year) return;
+            if (![...yearSelect.options].some(function (o) { return Number(o.value) === year; })) {
+                const opt = document.createElement('option');
+                opt.value = String(year);
+                opt.textContent = String(year);
+                yearSelect.appendChild(opt);
+            }
+        }
+
+        async function calculate() {
+            clearErr();
+            const year = Number(yearSelect.value) || new Date().getFullYear();
+            try {
+                const resp = await fetch('/api/tax/withholding-summary?year=' + year);
+                if (!resp.ok) throw new Error((await resp.text()) || ('HTTP ' + resp.status));
+                const data = await resp.json();
+                lastData = data;
+                const ccy = data.baseCurrency || 'EUR';
+
+                (data.availableYears || []).forEach(ensureYearOption);
+                ensureYearOption(data.year);
+                yearSelect.value = String(data.year);
+
+                document.getElementById('whDivGross').textContent = money(data.dividendsGross, ccy);
+                document.getElementById('whDivWithheld').textContent = money(data.dividendsWithheld, ccy);
+                document.getElementById('whIntGross').textContent = money(data.interestGross, ccy);
+                document.getElementById('whIntWithheld').textContent = money(data.interestWithheld, ccy);
+                document.getElementById('whTotalGross').textContent = money(data.totalGross, ccy);
+                document.getElementById('whTotalWithheld').textContent = money(data.totalWithheld, ccy);
+
+                const missing = (data.dividendsMissingCount || 0) + (data.interestMissingCount || 0);
+                if (missing > 0 && missingNote) {
+                    missingNote.style.display = '';
+                    missingNote.textContent = '⚠ ' + missing + ' movimiento(s) de ' + data.year
+                        + ' sin retención conocida (la fuente solo daba el neto); no están incluidos en los totales.';
+                } else if (missingNote) {
+                    missingNote.style.display = 'none';
+                }
+
+                if (!data.items || !data.items.length) {
+                    itemsBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin movimientos con retención conocida este año</td></tr>';
+                } else {
+                    itemsBody.innerHTML = data.items.map(function (it) {
+                        const foreign = (it.currency || '').toUpperCase() !== ccy.toUpperCase();
+                        return '<tr>'
+                            + '<td><small>' + new Date(it.date).toLocaleDateString('es-ES') + '</small></td>'
+                            + '<td>' + escapeHtml(it.source) + ' · ' + escapeHtml(it.label)
+                            + (foreign ? ' <span title="Divisa extranjera: la retención puede incluir también la del país de origen">🌐</span>' : '') + '</td>'
+                            + '<td class="text-end">' + money(it.gross, it.currency) + '</td>'
+                            + '<td class="text-end">' + money(it.withheld, it.currency) + '</td>'
+                            + '</tr>';
+                    }).join('');
+                }
+                if (resultBox) resultBox.style.display = '';
+                if (exportBtn) exportBtn.style.display = (data.items && data.items.length) ? '' : 'none';
+            } catch (err) {
+                showErr('No se pudo calcular: ' + err.message);
+            }
+        }
+
+        modalEl.addEventListener('shown.bs.modal', function () {
+            clearErr();
+            if (resultBox) resultBox.style.display = 'none';
+            if (exportBtn) exportBtn.style.display = 'none';
+            if (yearSelect && !yearSelect.options.length) {
+                const current = new Date().getFullYear();
+                for (let y = current; y >= current - 5; y--) ensureYearOption(y);
+                yearSelect.value = String(current);
+            }
+            calculate();
+        });
+        if (submitBtn) submitBtn.addEventListener('click', calculate);
+        if (exportBtn) exportBtn.addEventListener('click', exportCsv);
+    }
+
     // ── Modo visor puro (HV-046): solo lectura, oculta los controles de edición ──
     function initViewerMode() {
         try { if (localStorage.getItem('viewerMode') === '1') viewerMode = true; } catch (e) { }
@@ -2060,9 +2427,12 @@
     initInstrumentSearch();
     initPositionsActions();
     initPositionModal();
+    initClosePositionModal();
+    initTargetPriceModal();
     initCashModal();
     initDividendModal();
     initFifoModal();
+    initWithholdingModal();
     initImportModal();
     initAccountHistoryControl();
     const savedWindows = initPriceWindows();

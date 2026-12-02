@@ -11,7 +11,8 @@ public interface IDividendService
     Task<IReadOnlyList<DividendDto>> GetAllAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Registra un dividendo (importe &gt; 0) para un símbolo. Devuelve su Id.</summary>
-    Task<Guid> AddAsync(string symbol, decimal amount, DateTime? receivedAtUtc = null, string? currency = "EUR", string? note = null, CancellationToken cancellationToken = default);
+    /// <param name="withholdingTax">Retención IRPF practicada (HV-060), en la misma divisa; omitir si se desconoce.</param>
+    Task<Guid> AddAsync(string symbol, decimal amount, DateTime? receivedAtUtc = null, string? currency = "EUR", string? note = null, decimal? withholdingTax = null, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

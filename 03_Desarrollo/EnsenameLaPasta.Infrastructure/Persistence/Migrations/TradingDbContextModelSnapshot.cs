@@ -40,6 +40,9 @@ namespace EnsenameLaPasta.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WithholdingTax")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -73,6 +76,9 @@ namespace EnsenameLaPasta.Infrastructure.Persistence.Migrations
                     b.Property<string>("Symbol")
                         .IsRequired()
                         .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WithholdingTax")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

@@ -15,7 +15,8 @@ public interface ICashService
     Task<decimal> GetNetDepositsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Registra un movimiento (importe &gt; 0 ingreso, &lt; 0 retirada) en la divisa indicada. Devuelve su Id.</summary>
-    Task<Guid> AddAsync(decimal amount, string? note, DateTime? createdAtUtc = null, string? currency = "EUR", CancellationToken cancellationToken = default);
+    /// <param name="withholdingTax">Retención IRPF practicada (HV-060, p.ej. en intereses), en la misma divisa; omitir si no aplica.</param>
+    Task<Guid> AddAsync(decimal amount, string? note, DateTime? createdAtUtc = null, string? currency = "EUR", decimal? withholdingTax = null, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

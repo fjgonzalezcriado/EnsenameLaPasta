@@ -130,6 +130,12 @@ public static class DependencyInjection
         // Estimación de ganancia patrimonial FIFO (HV-059), informativa (no asesoramiento fiscal).
         services.AddScoped<IFifoEstimateService, FifoEstimateService>();
 
+        // Resumen anual de retenciones IRPF sobre dividendos e intereses (HV-060), informativo.
+        services.AddScoped<IWithholdingTaxService, WithholdingTaxService>();
+
+        // Precio de venta objetivo para un neto deseado, descontando comisión e IRPF (HV-061).
+        services.AddScoped<ITargetExitPriceService, TargetExitPriceService>();
+
         // Bróker (comisión por orden; Trade Republic 1 €). La aplica PositionService al abrir/cerrar.
         services.AddOptions<BrokerOptions>()
             .Bind(configuration.GetSection(BrokerOptions.SectionName))

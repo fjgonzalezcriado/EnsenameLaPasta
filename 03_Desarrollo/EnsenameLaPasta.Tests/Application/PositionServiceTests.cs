@@ -134,6 +134,118 @@ public sealed class PositionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CloseAsync_CantidadMenorQueElLote_PartePosicionYDejaElRestoAbierto()
+    {
+        Guid id;
+        await using (var ctx = NewContext())
+            id = await NewService(ctx, 1m).OpenAsync("AEM", 142.95m, 63.995452m, BaseTime);
+
+        await using (var ctx = NewContext())
+        {
+            var ok = await NewService(ctx, 1m).CloseAsync(id, 137.15m, BaseTime.AddDays(1), quantity: 6.995452m);
+            Assert.True(ok);
+        }
+
+        await using var verify = NewContext();
+        var original = await verify.Trades.FindAsync(id);
+        Assert.Equal(TradeStatus.Open, original!.Status);
+        Assert.Equal(57m, original.Quantity);                 // 63.995452 - 6.995452
+        Assert.Equal(1m, original.Commission);                 // sin comisión de venta: sigue abierto
+
+        var closedPortion = await verify.Trades.SingleAsync(t => t.Id != id && t.Symbol == "AEM");
+        Assert.Equal(TradeStatus.Closed, closedPortion.Status);
+        Assert.Equal(6.995452m, closedPortion.Quantity);
+        Assert.Equal(142.95m, closedPortion.EntryPrice);       // mismo precio de entrada que el lote original
+        Assert.Equal(137.15m, closedPortion.ExitPrice);
+        Assert.Equal(BaseTime, closedPortion.CreatedAt);       // conserva la fecha de apertura del lote
+        // Solo la comisión de venta: la de compra ya está contabilizada en el lote original (una única
+        // orden de compra real, no se duplica al partir el lote para el cierre parcial).
+        Assert.Equal(1m, closedPortion.Commission);
+    }
+
+    [Fact]
+    public async Task CloseAsync_CantidadIgualAlLote_CierraCompletoSinPartir()
+    {
+        Guid id;
+        await using (var ctx = NewContext())
+            id = await NewService(ctx).OpenAsync("HY9H.F", 1360m, 5m, BaseTime);
+
+        await using (var ctx = NewContext())
+            await NewService(ctx).CloseAsync(id, 1400m, BaseTime.AddHours(1), quantity: 5m);
+
+        await using var verify = NewContext();
+        Assert.Equal(1, await verify.Trades.CountAsync());     // no se creó una fila nueva
+        var trade = await verify.Trades.FindAsync(id);
+        Assert.Equal(TradeStatus.Closed, trade!.Status);
+        Assert.Equal(5m, trade.Quantity);
+    }
+
+    [Fact]
+    public async Task CloseAsync_CantidadMayorQueElLote_Lanza()
+    {
+        Guid id;
+        await using (var ctx = NewContext())
+            id = await NewService(ctx).OpenAsync("HY9H.F", 1360m, 5m, BaseTime);
+
+        await using var ctx2 = NewContext();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => NewService(ctx2).CloseAsync(id, 1400m, BaseTime.AddHours(1), quantity: 5.1m));
+    }
+
+    [Fact]
+    public async Task EditAsync_PosicionAbierta_ActualizaPrecioCantidadYFecha()
+    {
+        Guid id;
+        await using (var ctx = NewContext())
+            id = await NewService(ctx).OpenAsync("HY9H.F", 1360m, 5m, BaseTime);
+
+        await using (var ctx = NewContext())
+        {
+            var ok = await NewService(ctx).EditAsync(id, 1375m, 6m, BaseTime.AddDays(-2));
+            Assert.True(ok);
+        }
+
+        await using var verify = NewContext();
+        var trade = await verify.Trades.FindAsync(id);
+        Assert.Equal(1375m, trade!.EntryPrice);
+        Assert.Equal(6m, trade.Quantity);
+        Assert.Equal(BaseTime.AddDays(-2), trade.CreatedAt);
+    }
+
+    [Fact]
+    public async Task EditAsync_PosicionCerrada_DevuelveFalse()
+    {
+        Guid id;
+        await using (var ctx = NewContext())
+        {
+            var sut = NewService(ctx);
+            id = await sut.OpenAsync("HY9H.F", 1360m, 5m, BaseTime);
+            await sut.CloseAsync(id, 1400m, BaseTime.AddHours(1));
+        }
+
+        await using var ctx2 = NewContext();
+        Assert.False(await NewService(ctx2).EditAsync(id, 1375m, 6m, BaseTime));
+    }
+
+    [Fact]
+    public async Task EditAsync_IdInexistente_DevuelveFalse()
+    {
+        await using var ctx = NewContext();
+        Assert.False(await NewService(ctx).EditAsync(Guid.NewGuid(), 100m, 1m, BaseTime));
+    }
+
+    [Fact]
+    public async Task EditAsync_PrecioInvalido_Lanza()
+    {
+        Guid id;
+        await using (var ctx = NewContext())
+            id = await NewService(ctx).OpenAsync("HY9H.F", 1360m, 5m, BaseTime);
+
+        await using var ctx2 = NewContext();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => NewService(ctx2).EditAsync(id, 0m, 5m, BaseTime));
+    }
+
+    [Fact]
     public async Task DeleteAsync_Existente_DevuelveTrue_NoExistente_False()
     {
         Guid id;

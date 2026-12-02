@@ -22,7 +22,7 @@ public sealed class DividendsController(IDividendService dividends) : Controller
 
         try
         {
-            var id = await _dividends.AddAsync(request.Symbol, request.Amount, request.ReceivedAt, request.Currency, request.Note, cancellationToken);
+            var id = await _dividends.AddAsync(request.Symbol, request.Amount, request.ReceivedAt, request.Currency, request.Note, request.WithholdingTax, cancellationToken);
             return Json(new { id });
         }
         catch (ArgumentException ex)
@@ -38,5 +38,5 @@ public sealed class DividendsController(IDividendService dividends) : Controller
         return ok ? NoContent() : NotFound();
     }
 
-    public sealed record DividendRequest(string Symbol, decimal Amount, DateTime? ReceivedAt, string? Currency, string? Note);
+    public sealed record DividendRequest(string Symbol, decimal Amount, DateTime? ReceivedAt, string? Currency, string? Note, decimal? WithholdingTax = null);
 }

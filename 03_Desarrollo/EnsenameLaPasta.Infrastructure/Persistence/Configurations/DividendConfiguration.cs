@@ -14,6 +14,7 @@ internal sealed class DividendConfiguration : IEntityTypeConfiguration<Dividend>
         builder.Property(d => d.Symbol).IsRequired().HasMaxLength(20);
         // SQLite no tiene decimal nativo. Almacenar como TEXT preserva precisión.
         builder.Property(d => d.Amount).HasConversion<string>();
+        builder.Property(d => d.WithholdingTax).HasConversion<string?>();
         builder.Property(d => d.Currency).HasMaxLength(8);
         builder.Property(d => d.Note).HasMaxLength(200);
         builder.Property(d => d.ReceivedAt).IsRequired();
